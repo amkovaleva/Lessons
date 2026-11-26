@@ -1,0 +1,11 @@
+- Главная: index.md
+- Темы:
+  - topics/01_intro/: Введение в Python
+  - topics/02_basics/: Основы Python
+  - topics/03_control_flow/: Управление потоком
+  - topics/04_functions/: Функции
+  - topics/05_files/: Работа с файлами
+  - topics/06_oop/: Объектно-ориентированное программирование
+  - topics/07_errors/: Обработка ошибок
+  - topics/08_standard_lib/: Стандартная библиотека
+  - topics/09_projects/: Мини-проекты
