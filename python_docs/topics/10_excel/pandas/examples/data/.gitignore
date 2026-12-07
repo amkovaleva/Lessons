@@ -1,0 +1,5 @@
+# Бинарные .xlsx собираются из CSV-источников одной командой:
+#   python data/generate_data.py
+# В репозитории храним только текстовые CSV.
+*.xlsx
+students_semicolon.csv

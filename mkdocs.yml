@@ -1,7 +1,12 @@
-site_name: Учебные материалы по Python
-site_description: Учебные материалы по Python для студентов
+site_name: Учебные материалы по Python и Haskell
+site_description: Учебные материалы по программированию для студентов
 site_author: Lessons Project
-site_url: https://<username>.github.io/lessons
+
+# Файлы, которых не должно быть на сайте: старая страница с заданиями
+# (все 10 заданий собраны в exercises.md) и заглушка удалённой папки data.
+exclude_docs: |
+  python/topics/10_excel/pandas/homework.md
+  python/topics/10_excel/pandas/data/
 
 theme:
   name: material
@@ -10,21 +15,21 @@ theme:
     - media: "(prefers-color-scheme)"
       toggle:
         icon: material/brightness-auto
-        name: Switch to light mode
+        name: Переключить на светлую тему
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: indigo
       accent: indigo
       toggle:
         icon: material/brightness-7
-        name: Switch to dark mode
+        name: Переключить на тёмную тему
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: indigo
       accent: indigo
       toggle:
         icon: material/brightness-4
-        name: Switch to light mode
+        name: Переключить на светлую тему
   font:
     text: Roboto
     code: Roboto Mono
@@ -42,67 +47,111 @@ theme:
     - content.code.annotate
 
 plugins:
-  - search
+  - search:
+      lang: ru
 
 nav:
   - Главная: index.md
-  - Введение в Python:
-    - topics/01_intro/index.md
-    - topics/01_intro/exercises.md
-  - Основы Python:
-    - topics/02_basics/index.md
-    - topics/02_basics/variables.md
-    - topics/02_basics/operators.md
-    - topics/02_basics/exercises.md
-  - Управление потоком:
-    - topics/03_control_flow/index.md
-    - topics/03_control_flow/conditionals.md
-    - topics/03_control_flow/loops.md
-    - topics/03_control_flow/exercises.md
-  - Функции:
-    - topics/04_functions/index.md
-    - topics/04_functions/definitions.md
-    - topics/04_functions/scope.md
-    - topics/04_functions/exercises.md
-  - Работа с файлами:
-    - topics/05_files/index.md
-    - topics/05_files/reading.md
-    - topics/05_files/writing.md
-    - topics/05_files/exercises.md
-  - Объектно-ориентированное программирование:
-    - topics/06_oop/index.md
-    - topics/06_oop/classes.md
-    - topics/06_oop/inheritance.md
-    - topics/06_oop/exercises.md
-  - Обработка ошибок:
-    - topics/07_errors/index.md
-    - topics/07_errors/try_except.md
-    - topics/07_errors/exercises.md
-  - Стандартная библиотека:
-    - topics/08_standard_lib/index.md
-    - topics/08_standard_lib/os_module.md
-    - topics/08_standard_lib/sys_module.md
-    - topics/08_standard_lib/exercises.md
-  - Работа с Excel:
-    - topics/10_excel/index.md
-    - topics/10_excel/openpyxl/index.md
-    - topics/10_excel/openpyxl/workbook.md
-    - topics/10_excel/openpyxl/worksheet.md
-    - topics/10_excel/openpyxl/cell.md
-    - topics/10_excel/openpyxl/reading.md
-    - topics/10_excel/openpyxl/writing.md
-    - topics/10_excel/openpyxl/editing.md
-    - topics/10_excel/openpyxl/formatting.md
-    - topics/10_excel/openpyxl/other_formats.md
-    - topics/10_excel/pandas.md
-    - topics/10_excel/exercises.md
-  - Мини-проекты:
-    - topics/09_projects/index.md
-    - topics/09_projects/calculator.md
-    - topics/09_projects/file_manager.md
-    - topics/09_projects/exercises.md
+  - Python:
+      - Обзор курса: python/index.md
+      - 01. Введение в Python:
+          - Теория: python/topics/01_intro/index.md
+          - Упражнения: python/topics/01_intro/exercises.md
+      - 02. Основы Python:
+          - Теория: python/topics/02_basics/index.md
+          - Переменные: python/topics/02_basics/variables.md
+          - Операторы: python/topics/02_basics/operators.md
+          - Упражнения: python/topics/02_basics/exercises.md
+      - 03. Управление потоком:
+          - Теория: python/topics/03_control_flow/index.md
+          - Условные операторы: python/topics/03_control_flow/conditionals.md
+          - Циклы: python/topics/03_control_flow/loops.md
+          - Упражнения: python/topics/03_control_flow/exercises.md
+      - 04. Функции:
+          - Теория: python/topics/04_functions/index.md
+          - Определение функций: python/topics/04_functions/definitions.md
+          - Область видимости: python/topics/04_functions/scope.md
+          - Упражнения: python/topics/04_functions/exercises.md
+      - 05. Работа с файлами:
+          - Теория: python/topics/05_files/index.md
+          - Чтение: python/topics/05_files/reading.md
+          - Запись: python/topics/05_files/writing.md
+          - Упражнения: python/topics/05_files/exercises.md
+      - 06. Объектно-ориентированное программирование:
+          - Теория: python/topics/06_oop/index.md
+          - Классы: python/topics/06_oop/classes.md
+          - Наследование: python/topics/06_oop/inheritance.md
+          - Упражнения: python/topics/06_oop/exercises.md
+      - 07. Обработка ошибок:
+          - Теория: python/topics/07_errors/index.md
+          - try/except: python/topics/07_errors/try_except.md
+          - Упражнения: python/topics/07_errors/exercises.md
+      - 08. Стандартная библиотека:
+          - Теория: python/topics/08_standard_lib/index.md
+          - Модуль os: python/topics/08_standard_lib/os_module.md
+          - Модуль sys: python/topics/08_standard_lib/sys_module.md
+          - Упражнения: python/topics/08_standard_lib/exercises.md
+      - 09. Мини-проекты:
+          - Теория: python/topics/09_projects/index.md
+          - Калькулятор: python/topics/09_projects/calculator.md
+          - Файловый менеджер: python/topics/09_projects/file_manager.md
+          - Упражнения: python/topics/09_projects/exercises.md
+      - 10. Работа с Excel:
+          - Теория: python/topics/10_excel/index.md
+          - openpyxl:
+              - Обзор: python/topics/10_excel/openpyxl/index.md
+              - Книги: python/topics/10_excel/openpyxl/workbook.md
+              - Листы: python/topics/10_excel/openpyxl/worksheet.md
+              - Ячейки: python/topics/10_excel/openpyxl/cell.md
+              - Операции: python/topics/10_excel/openpyxl/operations.md
+              - Форматирование: python/topics/10_excel/openpyxl/formatting.md
+              - Другие форматы: python/topics/10_excel/openpyxl/other_formats.md
+          - Pandas:
+              - Обзор: python/topics/10_excel/pandas/pandas.md
+              - 15 примеров: python/topics/10_excel/pandas/examples/index.md
+              - Упражнения по pandas: python/topics/10_excel/pandas/exercises.md
+          - Упражнения (openpyxl): python/topics/10_excel/exercises.md
+  - Haskell:
+      - Обзор курса: haskell/index.md
+      - 01. Введение в Haskell:
+          - Теория: haskell/topics/01_intro/index.md
+          - Упражнения: haskell/topics/01_intro/exercises.md
+      - 02. Основы Haskell:
+          - Теория: haskell/topics/02_basics/index.md
+          - Упражнения: haskell/topics/02_basics/exercises.md
+      - 03. Управление потоком:
+          - Теория: haskell/topics/03_control_flow/index.md
+          - Упражнения: haskell/topics/03_control_flow/exercises.md
+      - 04. Функции:
+          - Теория: haskell/topics/04_functions/index.md
+          - Упражнения: haskell/topics/04_functions/exercises.md
+      - 05. Работа с файлами:
+          - Теория: haskell/topics/05_files/index.md
+          - Упражнения: haskell/topics/05_files/exercises.md
+      - 06. Типы и классы типов:
+          - Теория: haskell/topics/06_oop/index.md
+          - Упражнения: haskell/topics/06_oop/exercises.md
+      - 07. Обработка ошибок:
+          - Теория: haskell/topics/07_errors/index.md
+          - Упражнения: haskell/topics/07_errors/exercises.md
+      - 08. Стандартная библиотека:
+          - Теория: haskell/topics/08_standard_lib/index.md
+          - Упражнения: haskell/topics/08_standard_lib/exercises.md
+      - 09. Мини-проекты:
+          - Теория: haskell/topics/09_projects/index.md
+          - Упражнения: haskell/topics/09_projects/exercises.md
+      - 10. Монады:
+          - Теория: haskell/topics/10_monads/index.md
+          - Functor, Applicative, Monad на примере Maybe: haskell/topics/10_monads/functor_applicative_maybe.md
+          - Упражнения: haskell/topics/10_monads/exercises.md
+      - Самостоятельные работы: haskell/assignments/index.md
+      - Варианты (PDF/HTML): haskell/assignments/variants.md
 
 markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - md_in_html
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span
@@ -110,6 +159,7 @@ markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.snippets
   - pymdownx.superfences
+  - pymdownx.details
   - pymdownx.tabbed:
       alternate_style: true
   - toc:
@@ -119,4 +169,4 @@ markdown_extensions:
 extra:
   generator: false
 
-copyright: "\u00a9 2025 Учебные материалы по Python"
+copyright: "\u00a9 2025–2026 Учебные материалы по Python и Haskell"

@@ -14,12 +14,16 @@ venv/
 
 # IDE
 .idea/
+.gigacode/
 *.swp
 *.swo
 *~
 
 # MkDocs site output
 site/
+
+# Временные файлы проверки
+.tmp_*
 
 # OS
 .DS_Store

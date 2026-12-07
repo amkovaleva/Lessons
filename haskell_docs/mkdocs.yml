@@ -1,0 +1,99 @@
+site_name: Учебные материалы по Haskell
+site_description: Учебные материалы по Haskell для студентов
+site_author: Lessons Project
+site_url: https://<username>.github.io/lessons
+
+theme:
+  name: material
+  language: ru
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep-purple
+      accent: deep-purple
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep-purple
+      accent: deep-purple
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  font:
+    text: Roboto
+    code: Roboto Mono
+  features:
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - search.share
+    - search.suggest
+    - toc.follow
+    - content.code.copy
+    - content.code.annotate
+
+plugins:
+  - search
+
+nav:
+  - Главная: index.md
+  - Введение в Haskell:
+    - topics/01_intro/index.md
+    - topics/01_intro/exercises.md
+  - Основы Haskell:
+    - topics/02_basics/index.md
+    - topics/02_basics/exercises.md
+  - Управление потоком:
+    - topics/03_control_flow/index.md
+    - topics/03_control_flow/exercises.md
+  - Функции:
+    - topics/04_functions/index.md
+    - topics/04_functions/exercises.md
+  - Работа с файлами:
+    - topics/05_files/index.md
+    - topics/05_files/exercises.md
+  - Типы и классы типов:
+    - topics/06_oop/index.md
+    - topics/06_oop/exercises.md
+  - Обработка ошибок:
+    - topics/07_errors/index.md
+    - topics/07_errors/exercises.md
+  - Стандартная библиотека:
+    - topics/08_standard_lib/index.md
+    - topics/08_standard_lib/exercises.md
+  - Мини-проекты:
+    - topics/09_projects/index.md
+    - topics/09_projects/exercises.md
+  - Монады:
+    - topics/10_monads/index.md
+    - topics/10_monads/functor_applicative_maybe.md
+    - topics/10_monads/exercises.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+      toc_depth: 3
+
+extra:
+  generator: false
+
+copyright: "\u00a9 2025 Учебные материалы по Haskell"
