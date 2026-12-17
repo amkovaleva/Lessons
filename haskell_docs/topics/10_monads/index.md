@@ -1,219 +1,940 @@
 # Монады в Haskell
 
-Монады — одна из ключевых концепций Haskell. Они позволяют структурировать **вычисления с побочными эффектами** в чистой функциональной среде.
+Монада — это способ выстроить вычисления с эффектами: отсутствующим значением, вводом-выводом, изменяемым состоянием, ошибкой. В Haskell такие вычисления не «размазаны» по программе, а собираются в цепочку явно.
 
-## Что такое монада?
+В этой главе четыре шага, от простого к сложному:
 
-Монада — это тип данных с тремя вещами:
-1. **Конструктор типа** — `Maybe`, `IO`, `[]`, `Either e`
-2. **return** — оборачивает значение
-3. **bind (>>=)** — извлекает значение и применяет функцию
+1. **Монада Maybe** — самый простой контейнер: значение есть или его нет.
+2. **Функтор** — умеет применить обычную функцию к значению внутри контейнера.
+3. **Аппликативный функтор** — умеет соединить несколько независимых контейнеров.
+4. **Монады** — умеют строить цепочку, где следующий шаг зависит от результата предыдущего.
+
+Отдельно разберём **монаду состояний `State`** — она показывает, как передавать счётчик, накопитель или другое состояние без изменяемых переменных.
+
+Примеры операций мы будем показывать на `IO`: это самая наглядная монада. Действия `getLine`, `putStrLn` и `readLn` можно сразу набрать в GHCi и увидеть, что произошло. А `Maybe` поможет понять, что монада — это не только про ввод-вывод.
+
+!!! info "Официальная документация"
+    В начале каждого раздела указано полное имя типа или класса — так, как оно
+    записано в документации, — и ссылка на страницу hackage. По полному имени
+    страница находится сразу, а не через поиск по короткому названию.
+
+!!! note "Что нужно знать заранее"
+    Понадобятся типы и сигнатуры функций, `data`/`newtype`, pattern matching,
+    классы типов и запись `instance ... where`. Всё это было в главе
+    [«Типы и классы типов»](../06_oop/index.md).
+
+!!! tip "Как читать сигнатуры"
+    Запись `f a` означает «контейнер `f`, внутри которого значение типа `a`»:
+
+    - `Maybe Int` — контейнер `Maybe` с числом внутри;
+    - `IO String` — действие, которое при выполнении вернёт строку;
+    - `f a` — любой контейнер `f` с любым значением `a`.
+
+    Поэтому в классах типов пишут `f a -> f b`: функция получает контейнер
+    и возвращает контейнер, не зная, что это за контейнер.
+
+---
+
+## 1. Монада Maybe
+
+!!! abstract "Документация: [`Data.Maybe.Maybe`](https://hackage.haskell.org/package/base/docs/Data-Maybe.html#t:Maybe)"
+    **Тип `Maybe`** · модуль `Data.Maybe` · пакет `base`
+
+    Значение есть (`Just a`) или его нет (`Nothing`). Монада, функтор и
+    аппликативный функтор одновременно.
+
+### 1.1. Зачем нужен Maybe
+
+В чистой функции нельзя «вернуть ничего». Если результата может не быть, это нужно сказать в типе:
 
 ```haskell
--- Класс Monad
+safeDiv :: Int -> Int -> Maybe Int
+safeDiv _ 0 = Nothing
+safeDiv x y = Just (x `div` y)
+```
+
+```text
+ghci> safeDiv 10 2
+Just 5
+ghci> safeDiv 10 0
+Nothing
+```
+
+`Maybe` — обычный алгебраический тип с двумя конструкторами
+([`Data.Maybe.Maybe`](https://hackage.haskell.org/package/base/docs/Data-Maybe.html#t:Maybe),
+пакет `base`):
+
+```haskell
+data Maybe a = Nothing | Just a
+```
+
+- `Nothing` — значения нет;
+- `Just x` — значение `x` есть.
+
+```text
+ghci> :t Nothing
+Nothing :: Maybe a
+ghci> :t Just 5
+Just 5 :: Num a => Maybe a
+```
+
+`Nothing` полиморфен: он подходит и для `Maybe Int`, и для `Maybe String`, и для любого другого `Maybe a`.
+
+### 1.2. Операции Maybe
+
+`Maybe` — это монада, поэтому для него работают те же операции, что и для `IO`. Вот они на простых примерах.
+
+| Операция | Тип (упрощённо) | Что делает | Пример |
+|---|---|---|---|
+| `Just` / `Nothing` | `a -> Maybe a` | создать значение или его отсутствие | `Just 5` |
+| `fmap` | `(a -> b) -> Maybe a -> Maybe b` | применить функцию внутри `Just` | `fmap (+1) (Just 5)` |
+| `pure` / `return` | `a -> Maybe a` | положить значение в `Maybe` | `pure 5 :: Maybe Int` |
+| `>>=` | `Maybe a -> (a -> Maybe b) -> Maybe b` | продолжить, если значение есть | `Just 5 >>= \x -> Just (x + 1)` |
+| `>>` | `Maybe a -> Maybe b -> Maybe b` | выполнить второе, игнорируя первое | `Just 5 >> Just 0` |
+
+**`fmap` — применить функцию, если значение есть.**
+
+```text
+ghci> fmap (+1) (Just 5)
+Just 6
+ghci> fmap (+1) Nothing
+Nothing
+ghci> fmap show (Just 42)
+Just "42"
+```
+
+Если внутри `Nothing`, функция не вызывается вообще.
+
+**`pure` и `return` — завернуть значение.**
+
+```text
+ghci> pure 5 :: Maybe Int
+Just 5
+ghci> return 5 :: Maybe Int
+Just 5
+```
+
+Для `Maybe` обе операции — это `Just`. В современном Haskell `return` — то же самое, что `pure`; в новом коде чаще пишут `pure`.
+
+**`>>=` — продолжить вычисление с полученным значением.**
+
+```text
+ghci> Just 5 >>= \x -> Just (x + 1)
+Just 6
+ghci> Nothing >>= \x -> Just (x + 1)
+Nothing
+ghci> Just 5 >>= \x -> if x > 0 then Just (x * 2) else Nothing
+Just 10
+```
+
+Главное правило: `Nothing >>= f` — это всегда `Nothing`. Цепочка обрывается, и следующие шаги не выполняются.
+
+**`>>` — выполнить второе, не используя результат первого.**
+
+```text
+ghci> Just 5 >> Just 0
+Just 0
+ghci> Nothing >> Just 0
+Nothing
+```
+
+### 1.3. Цепочка вычислений на Maybe
+
+Вернёмся к делению. Попробуем выполнить два деления подряд и сложить результаты:
+
+```haskell
+calc :: Int -> Int -> Int -> Maybe Int
+calc a b c = do
+  x <- safeDiv a b
+  y <- safeDiv x c
+  return (x + y)
+```
+
+```text
+ghci> calc 100 5 4
+Just 25
+ghci> calc 100 0 2
+Nothing
+```
+
+То же самое без `do`:
+
+```haskell
+calc' :: Int -> Int -> Int -> Maybe Int
+calc' a b c =
+  safeDiv a b >>= \x ->
+  safeDiv x c >>= \y ->
+  return (x + y)
+```
+
+Если на любом шаге получился `Nothing`, дальше вычисление не идёт.
+
+### 1.4. do-notation и guard
+
+Внутри `do` можно не только связывать значения, но и проверять условия. Для этого есть `guard`:
+
+```haskell
+import Control.Monad (guard)
+import Text.Read (readMaybe)
+
+parsePositive :: String -> Maybe Int
+parsePositive s = do
+  n <- readMaybe s        -- Maybe Int
+  guard (n > 0)           -- Maybe ()
+  return (n * 2)          -- Maybe Int
+```
+
+```text
+ghci> parsePositive "21"
+Just 42
+ghci> parsePositive "-5"
+Nothing
+ghci> parsePositive "abc"
+Nothing
+```
+
+`guard False` даёт `Nothing` и обрывает цепочку, `guard True` даёт `Just ()` и ничего не меняет.
+
+### 1.5. Maybe внутри IO
+
+Часто нужно не просто получить `Maybe`, а прочитать строку и проверить, число ли это. Здесь `Maybe` встречается с `IO`:
+
+```haskell
+import Text.Read (readMaybe)
+
+readNumber :: IO (Maybe Int)
+readNumber = readMaybe <$> getLine
+```
+
+`readNumber` — действие, которое прочитает строку и вернёт `Maybe Int`. Теперь используем его в программе:
+
+```haskell
+main :: IO ()
+main = do
+  putStrLn "Введите число:"
+  m <- readNumber
+  case m of
+    Nothing -> putStrLn "Это не число"
+    Just n  -> putStrLn ("Удвоенное: " ++ show (n * 2))
+```
+
+```text
+ghci> main
+Введите число:
+21
+Удвоенное: 42
+
+ghci> main
+Введите число:
+hello
+Это не число
+```
+
+Обратите внимание: `m <- readNumber` даёт значение типа `Maybe Int`, а не `Int`. Поэтому после чтения всё ещё нужен `case`: `IO` и `Maybe` — два разных слоя, и один не разворачивает другой автоматически.
+
+---
+
+## 2. Функтор
+
+!!! abstract "Документация: [`Data.Functor.Functor`](https://hackage.haskell.org/package/base/docs/Data-Functor.html#t:Functor)"
+    **Класс `Functor`** · модуль `Data.Functor` · пакет `base`
+
+    Умеет применить обычную функцию к значению внутри контейнера, не доставая
+    его наружу.
+
+### 2.1. Идея: применить функцию внутри контейнера
+
+Обычная функция `length :: String -> Int` не умеет работать с `IO String`: она ждёт строку, а не действие, которое вернёт строку.
+
+`Functor` позволяет применить функцию к **результату** действия, не выполняя его вручную и не доставая значение наружу:
+
+```haskell
+fmap length getLine :: IO Int
+```
+
+Читается так: «прочитать строку и вычислить её длину». Это новое действие; оно выполнится, когда его запустят.
+
+```text
+ghci> fmap length getLine
+haskell
+7
+```
+
+`fmap` не выполняет `getLine` сразу. Он собирает новое действие: «выполнить `getLine`, затем применить `length` к результату». В GHCi действие выполняется потому, что GHCi показывает результат выражения.
+
+Для `Maybe` то же самое:
+
+```text
+ghci> fmap (+1) (Just 5)
+Just 6
+ghci> fmap (+1) Nothing
+Nothing
+```
+
+### 2.2. Класс Functor
+
+Определение класса целиком — страница документации указана в начале
+раздела:
+
+```haskell
+class Functor f where
+  fmap :: (a -> b) -> f a -> f b
+```
+
+- `f` — конструктор типа (`Maybe`, `IO`, `[]`);
+- `a` и `b` — типы значений внутри контейнера;
+- `fmap` получает функцию `a -> b` и контейнер `f a`, возвращает контейнер `f b`.
+
+Оператор `<$>` — то же самое, что `fmap`, только записывается между аргументами
+([`Data.Functor.<$>`](https://hackage.haskell.org/package/base/docs/Data-Functor.html#v:-60--36--62-)):
+
+```haskell
+(<$>) :: Functor f => (a -> b) -> f a -> f b
+(<$>) = fmap
+```
+
+### 2.3. Операции функтора
+
+| Операция | Тип (упрощённо) | Что делает | Пример на IO |
+|---|---|---|---|
+| `fmap` | `(a -> b) -> f a -> f b` | применить функцию к результату | `fmap length getLine` |
+| `<$>` | то же, что `fmap` | инфиксная запись `fmap` | `length <$> getLine` |
+| `<$` | `a -> f b -> f a` | заменить результат константой | `0 <$ getLine` |
+
+**`fmap` на IO.**
+
+```text
+ghci> fmap length getLine
+hello
+5
+
+ghci> fmap reverse getLine
+hello
+"olleh"
+
+ghci> fmap (++ "!") getLine
+hello
+"hello!"
+```
+
+**`<$>` на IO.** Это тот же `fmap`, просто удобнее читается:
+
+```text
+ghci> length <$> getLine
+hello
+5
+
+ghci> (+1) <$> readLn
+41
+42
+```
+
+Вторая строка: `readLn` читает число `41`, затем к результату применяется `(+1)`.
+
+**`<$` на IO.** Выполняет действие, но заменяет его результат на заданное значение:
+
+```text
+ghci> 0 <$ getLine
+hello
+0
+```
+
+Строка `hello` действительно прочитана, но результат действия заменён на `0`. Для `Maybe`:
+
+```text
+ghci> 0 <$ Just 5
+Just 0
+ghci> 0 <$ Nothing
+Nothing
+```
+
+`x <$ container` — это то же, что `fmap (const x) container`.
+
+**Те же операции на Maybe:**
+
+```text
+ghci> fmap (+1) (Just 5)
+Just 6
+
+ghci> (+1) <$> Just 5
+Just 6
+
+ghci> length <$> Just "hello"
+Just 5
+
+ghci> 0 <$ Just 5
+Just 0
+```
+
+### 2.4. Законы функтора
+
+Хороший `Functor` подчиняется двум законам:
+
+```haskell
+fmap id      == id
+fmap (g . f) == fmap g . fmap f
+```
+
+**Первый закон:** если ничего не делать с содержимым, контейнер не меняется.
+
+```text
+ghci> fmap id (Just 5)
+Just 5
+ghci> fmap id Nothing
+Nothing
+```
+
+**Второй закон:** применить две функции подряд — то же самое, что применить их по отдельности.
+
+```text
+ghci> fmap (show . (+1)) (Just 5)
+Just "6"
+
+ghci> (fmap show . fmap (+1)) (Just 5)
+Just "6"
+```
+
+Для `IO` законы означают, что `fmap` не меняет порядок и количество эффектов: действие выполнится ровно один раз, а результат будет преобразован так, как описано функцией.
+
+### 2.5. Чего не хватает функтору
+
+`fmap` применяет **одну** функцию к **одному** контейнеру. Этого достаточно, если следующий шаг не зависит от другого действия.
+
+Но попробуем сложить результаты двух действий:
+
+```haskell
+(+) <$> readLn <*> readLn
+```
+
+Одним `fmap` здесь не обойтись: после `(+) <$> readLn` внутри `IO` окажется функция, а не число. Чтобы применить её ко второму результату, нужен `<*>`. Поэтому переходим к аппликативному функтору.
+
+---
+
+## 3. Аппликативный функтор
+
+!!! abstract "Документация: [`Control.Applicative.Applicative`](https://hackage.haskell.org/package/base/docs/Control-Applicative.html#t:Applicative)"
+    **Класс `Applicative`** · модуль `Control.Applicative` · пакет `base`
+
+    Умеет соединить несколько независимых контейнеров. Наследует `Functor`.
+
+### 3.1. Идея: функция тоже лежит в контейнере
+
+Обычное применение выглядит так:
+
+```haskell
+(+) 2 3        -- 5
+```
+
+Теперь представим, что и функция, и аргументы находятся внутри `IO`:
+
+```haskell
+pure (+)       :: IO (Int -> Int -> Int)
+readLn         :: IO Int
+```
+
+`fmap` умеет применять **свободную** функцию к значению внутри контейнера. А `<*>` умеет применять **функцию внутри контейнера** к значению внутри другого контейнера:
+
+```text
+ghci> pure (+) <*> readLn <*> readLn
+2
+3
+5
+```
+
+Два действия выполняются по очереди, их результаты складываются.
+
+Для `Maybe` это выглядит так:
+
+```text
+ghci> Just (+1) <*> Just 5
+Just 6
+ghci> Nothing <*> Just 5
+Nothing
+ghci> Just (+1) <*> Nothing
+Nothing
+```
+
+Правило для `Maybe`: если хотя бы один аргумент — `Nothing`, результат `Nothing`.
+
+### 3.2. Класс Applicative
+
+Определение класса целиком — страница документации указана в начале раздела:
+
+```haskell
+class Functor f => Applicative f where
+  pure  :: a -> f a
+  (<*>) :: f (a -> b) -> f a -> f b
+```
+
+- `pure` — положить значение в контейнер, ничего не выполняя;
+- `<*>` — достать функцию из первого контейнера, значение из второго, применить функцию и завернуть результат обратно.
+
+Связь с функтором:
+
+```haskell
+fmap f x  ==  pure f <*> x
+```
+
+То есть «применить свободную функцию» — частный случай «применить функцию, завёрнутую в контейнер».
+
+### 3.3. Операции аппликативного функтора
+
+| Операция | Тип (упрощённо) | Что делает | Пример на IO |
+|---|---|---|---|
+| `pure` | `a -> f a` | завернуть значение | `pure 42 :: IO Int` |
+| `<*>` | `f (a -> b) -> f a -> f b` | применить функцию из контейнера | `pure (+1) <*> readLn` |
+| `liftA2` | `(a -> b -> c) -> f a -> f b -> f c` | соединить два контейнера функцией | `liftA2 (+) readLn readLn` |
+| `*>` | `f a -> f b -> f b` | выполнить оба, вернуть второй результат | `putStr "Name: " *> getLine` |
+| `<*` | `f a -> f b -> f a` | выполнить оба, вернуть первый результат | `getLine <* putStrLn "Done"` |
+
+**`pure`.** Создаёт действие, которое ничего не делает и сразу возвращает значение:
+
+```text
+ghci> pure 42 :: IO Int
+42
+
+ghci> pure "hello" :: IO String
+"hello"
+```
+
+Для `Maybe` `pure` — это `Just`:
+
+```text
+ghci> pure 5 :: Maybe Int
+Just 5
+```
+
+**`<*>`.** Применяет функцию, которая уже находится в контейнере:
+
+```text
+ghci> pure (+1) <*> readLn
+41
+42
+
+ghci> pure (+) <*> readLn <*> readLn
+2
+3
+5
+```
+
+Для `Maybe`:
+
+```text
+ghci> Just (+1) <*> Just 5
+Just 6
+ghci> Nothing <*> Just 5
+Nothing
+```
+
+**`liftA2`.** Соединяет два контейнера обычной функцией от двух аргументов:
+
+```haskell
+import Control.Applicative (liftA2)
+```
+
+!!! note "Импорт liftA2"
+    В GHC 9.4 и более старых версиях `liftA2` не входит в `Prelude`, поэтому её
+    нужно импортировать. Начиная с GHC 9.6 (`base-4.18`) она доступна сразу.
+
+```text
+ghci> import Control.Applicative (liftA2)
+ghci> :t liftA2
+liftA2 :: Applicative f => (a -> b -> c) -> f a -> f b -> f c
+
+ghci> liftA2 (+) (Just 2) (Just 3)
+Just 5
+
+ghci> liftA2 (+) Nothing (Just 3)
+Nothing
+```
+
+На `IO`:
+
+```text
+ghci> liftA2 (+) readLn readLn
+10
+20
+30
+```
+
+**`*>` и `<*`.** Выполняют оба действия, но результат берут только у одного:
+
+```text
+ghci> putStr "Name: " *> getLine
+Name: Anna
+"Anna"
+
+ghci> getLine <* putStrLn "Done"
+Anna
+Done
+"Anna"
+```
+
+- `*>` выполняет оба действия и возвращает результат **второго**;
+- `<*` выполняет оба действия и возвращает результат **первого**.
+
+Для `Maybe`:
+
+```text
+ghci> Just 1 *> Just 2
+Just 2
+ghci> Nothing *> Just 2
+Nothing
+ghci> Just 1 <* Just 2
+Just 1
+ghci> Just 1 <* Nothing
+Nothing
+```
+
+### 3.4. Порядок эффектов
+
+В `IO` аппликативные действия выполняются слева направо:
+
+```text
+ghci> (,) <$> getLine <*> getLine
+first
+second
+("first","second")
+```
+
+Сначала прочитается `first`, потом `second`. Даже если результат первого действия не нужен, оно всё равно выполнится:
+
+```text
+ghci> putStrLn "one" *> putStrLn "two"
+one
+two
+```
+
+Оба действия — часть одной цепочки, и `<*>` не может пропустить левое действие.
+
+### 3.5. Законы аппликативного функтора
+
+```haskell
+pure id <*> v              == v
+pure (.) <*> u <*> v <*> w == u <*> (v <*> w)
+pure f <*> pure x          == pure (f x)
+u <*> pure y               == pure ($ y) <*> u
+```
+
+Смысл законов простой:
+
+1. заворачивание `id` ничего не меняет;
+2. порядок группировки при соединении нескольких контейнеров не важен;
+3. применение чистой функции к чистому значению — это просто вызов функции;
+4. «чистое» значение можно добавлять к любому контейнеру, не меняя эффектов.
+
+Для `IO` эти законы означают, что `pure` не добавляет эффектов, а порядок действий остаётся предсказуемым.
+
+### 3.6. Чем Applicative отличается от Monad
+
+Аппликативный функтор соединяет **независимые** действия. Он не умеет решать, выполнять ли второе действие, глядя на результат первого:
+
+```haskell
+-- Обе строки будут прочитаны всегда
+pair :: IO (String, String)
+pair = (,) <$> getLine <*> getLine
+```
+
+Монада умеет больше: следующий шаг может зависеть от предыдущего результата.
+
+```haskell
+-- Вторая строка читается только при ответе "yes"
+ask :: IO String
+ask = getLine >>= \answer ->
+        if answer == "yes"
+          then getLine
+          else return ""
+```
+
+Именно для таких зависимых цепочек нужен `>>=`.
+
+---
+
+## 4. Монады
+
+!!! abstract "Документация: [`Control.Monad.Monad`](https://hackage.haskell.org/package/base/docs/Control-Monad.html#t:Monad)"
+    **Класс `Monad`** · модуль `Control.Monad` · пакет `base`
+
+    Умеет строить цепочку, где следующий шаг зависит от результата предыдущего.
+    Наследует `Applicative`.
+
+### 4.1. Проблема: следующий шаг зависит от результата
+
+Представим диалог: сначала программа спрашивает имя, а потом приветствует пользователя. Второе действие зависит от результата первого.
+
+```haskell
+main :: IO ()
+main = do
+  putStr "Name: "
+  name <- getLine
+  putStrLn ("Hello, " ++ name ++ "!")
+```
+
+Без `do` это записывается через `>>=`:
+
+```haskell
+main :: IO ()
+main =
+  putStr "Name: " >>
+  getLine >>= \name ->
+  putStrLn ("Hello, " ++ name ++ "!")
+```
+
+`>>=` связывает результат `getLine` со следующим шагом: `name` — это уже обычная строка, которую можно использовать в `putStrLn`.
+
+Для `Maybe` та же идея: следующее вычисление запускается, только если предыдущее дало `Just`.
+
+```text
+ghci> Just 5 >>= \x -> Just (x + 1)
+Just 6
+ghci> Nothing >>= \x -> Just (x + 1)
+Nothing
+```
+
+### 4.2. Класс Monad
+
+Определение класса целиком — страница документации указана в начале раздела:
+
+```haskell
 class Applicative m => Monad m where
   (>>=)  :: m a -> (a -> m b) -> m b
   (>>)   :: m a -> m b -> m b
   return :: a -> m a
-
--- Обратное связывание
-(=<<) :: (a -> m b) -> m a -> m b
 ```
 
-## Maybe — монада ошибок
+- `>>=` — связать результат первого вычисления со вторым;
+- `>>` — выполнить два вычисления подряд, результат первого отбросить;
+- `return` — завернуть значение; это то же самое, что `pure`.
 
-```haskell
--- Maybe как монада
--- return = Just
--- (>>=) для Maybe:
--- Nothing  >>= f = Nothing
--- (Just x) >>= f = f x
+`Monad` наследует `Applicative`, а `Applicative` наследует `Functor`. Поэтому у каждой монады автоматически есть `fmap`, `<$>`, `pure` и `<*>`.
 
--- import Text.Read (readMaybe)
--- import Control.Monad (guard)
+### 4.3. Операции монады
 
--- Пример
-parseAndValidate :: String -> Maybe Int
-parseAndValidate s = do
-  n <- readMaybe s  -- Maybe Int
-  guard (n > 0)     -- Maybe ()
-  return n          -- Maybe Int
+| Операция | Тип (упрощённо) | Что делает | Пример на IO |
+|---|---|---|---|
+| `return` / `pure` | `a -> m a` | завернуть значение | `return 42 :: IO Int` |
+| `>>=` | `m a -> (a -> m b) -> m b` | продолжить с результатом | `getLine >>= putStrLn` |
+| `>>` | `m a -> m b -> m b` | выполнить второе, игнорируя первое | `putStr "Name: " >> getLine` |
+| `=<<` | `(a -> m b) -> m a -> m b` | `>>=` с аргументами наоборот | `putStrLn =<< getLine` |
+| `do` | синтаксис | записать цепочку `>>=` и `>>` удобно | `do { name <- getLine; ... }` |
 
--- Эквивалент через >>=
-parseAndValidate' :: String -> Maybe Int
-parseAndValidate' s =
-  readMaybe s >>= \n ->
-  guard (n > 0)     >>= \_ ->
-  return n
+**`return`.** Ничего не выполняет, только заворачивает значение:
+
+```text
+ghci> return 42 :: IO Int
+42
+
+ghci> return () :: IO ()
 ```
 
-## List — монада неопределённости
+Важно: `return` — не «выход из функции», как в императивных языках. Это просто конструктор значения в монаде.
 
-```haskell
--- List как монада (несколько результатов)
--- return x = [x]
--- [1,2,3] >>= f = concat (map f [1,2,3])
+**`>>=`.** Передаёт результат первого действия во второе:
 
--- Непредсказуемые вычисления
-pairs :: [(Int, Int)]
-pairs = do
-  x <- [1..5]
-  y <- [1..5]
-  return (x, y)
--- Все пары (1,1) до (5,5)
+```text
+ghci> getLine >>= putStrLn
+hello
+hello
 
--- Фильтрация
-pythagoreanTriples :: [(Int, Int, Int)]
-pythagoreanTriples = do
-  z <- [1..20]
-  x <- [1..z]
-  y <- [x..z]
-  guard (x^2 + y^2 == z^2)
-  return (x, y, z)
--- [(3,4,5),(6,8,10),(5,12,13),(9,12,15),(8,15,17),(12,16,20)]
+ghci> readLn >>= \n -> print (n * 2)
+21
+42
 ```
 
-## IO — монада побочных эффектов
+**`>>`.** Выполняет два действия подряд, но результат первого не нужен:
+
+```text
+ghci> putStr "Name: " >> getLine
+Name: Anna
+"Anna"
+
+ghci> putStrLn "one" >> putStrLn "two"
+one
+two
+```
+
+**`=<<`.** То же, что `>>=`, только функция стоит слева:
+
+```text
+ghci> putStrLn =<< getLine
+hello
+hello
+```
+
+`f =<< m` — это `m >>= f`.
+
+### 4.4. do-notation
+
+`do` — это удобная запись цепочки `>>=` и `>>`. Каждая строка блока превращается в одну из этих операций.
 
 ```haskell
--- IO a — вычисление, возвращающее a с эффектами
--- return x = pure x (без эффектов)
--- (>>=) = последовательное выполнение
-
--- Простой IO
-main :: IO ()
-main = do
-  putStrLn "What's your name?"
-  name <- getLine
-  putStrLn ("Hello, " ++ name ++ "!")
-
--- Несколько действий
 greet :: IO ()
 greet = do
-  putStrLn "First name:"
+  putStr "First name: "
   firstName <- getLine
-  putStrLn "Last name:"
+  putStr "Last name: "
   lastName <- getLine
-  putStrLn $ "Hello, " ++ firstName ++ " " ++ lastName ++ "!"
+  putStrLn ("Hello, " ++ firstName ++ " " ++ lastName ++ "!")
+```
 
--- Синтаксис без do
+Правила перевода:
+
+| Строка в `do` | Во что превращается |
+|---|---|
+| `x <- action` | `action >>= \x -> остаток` |
+| `action` (без `<-`) | `action >> остаток` |
+| `let x = выражение` | обычное `let` |
+| последняя строка | результат всего блока |
+
+Тот же `greet` без `do`:
+
+```haskell
 greet' :: IO ()
-greet' = putStrLn "First name:"
-      >> getLine
-      >>= \firstName ->
-         putStrLn "Last name:"
-      >> getLine
-      >>= \lastName ->
-         putStrLn $ "Hello, " ++ firstName ++ " " ++ lastName ++ "!"
+greet' =
+  putStr "First name: " >>
+  getLine >>= \firstName ->
+  putStr "Last name: " >>
+  getLine >>= \lastName ->
+  putStrLn ("Hello, " ++ firstName ++ " " ++ lastName ++ "!")
 ```
 
-## Functor, Applicative, Monad — иерархия
+Внутри `do` можно использовать `if` и другие обычные выражения:
 
 ```haskell
--- Functor: <$> — применение функции в контексте
--- fmap (+1) (Just 5)  = Just 6
--- fmap (+1) [1,2,3]   = [2,3,4]
-
--- Applicative: <*> — применение функции в контексте
--- Just (+1) <*> Just 5  = Just 6
--- (+) <$> [1,2] <*> [3,4] = [4,5,5,6]
-
--- Monad: >>= — цепочка вычислений
--- Just 5 >>= \x -> Just (x + 1)  = Just 6
--- [1,2] >>= \x -> [x, x*10]      = [1,10,2,20]
-
--- Порядок мощности: Monad ⊇ Applicative ⊇ Functor
+confirm :: IO ()
+confirm = do
+  putStr "Continue? (yes/no) "
+  answer <- getLine
+  if answer == "yes"
+    then putStrLn "Continuing..."
+    else putStrLn "Stopped."
 ```
 
-!!! tip "Подробный разбор"
-    Пошаговое объяснение `Maybe`, `Functor`, `Applicative` и `Monad` с
-    элементарными примерами, законами, типичными ошибками и задачами с
-    решениями — в отдельной главе
-    [«Functor, Applicative и Monad: подробный разбор»](functor_applicative_maybe.md).
+### 4.5. Maybe и IO вместе
 
-## do-notation
+Монада `Maybe` отлично работает внутри программы с `IO`. Например, прочитаем число и проверим, что оно положительное:
 
 ```haskell
--- Базовый do-блок
+import Text.Read (readMaybe)
+
+parsePositive :: Int -> Maybe Int
+parsePositive n
+  | n > 0     = Just n
+  | otherwise = Nothing
+
 main :: IO ()
 main = do
-  x <- getLine        -- извлекаем значение
-  let y = read x + 1  -- обычное связывание
-  putStrLn (show y)   -- без <-
-
--- Несколько извлечений
-greet :: IO ()
-greet = do
-  firstName <- getLine
-  lastName  <- getLine
-  let fullName = firstName ++ " " ++ lastName
-  putStrLn $ "Hello, " ++ fullName ++ "!"
-
--- Условие внутри do
-safeDiv :: IO ()
-safeDiv = do
-  numerator   <- readLn
-  denominator <- readLn
-  if denominator == 0
-    then putStrLn "Error: division by zero"
-    else putStrLn $ show (numerator / denominator)
-
--- Цикл внутри do
-countdown :: Int -> IO ()
-countdown n = do
-  when (n > 0) $ do
-    putStrLn (show n)
-    countdown (n - 1)
-  putStrLn "Go!"
+  putStr "Number: "
+  s <- getLine
+  case readMaybe s >>= parsePositive of
+    Nothing -> putStrLn "Нужно положительное число"
+    Just n  -> putStrLn ("Удвоенное: " ++ show (n * 2))
 ```
 
-## Custom Monad — Writer
+```text
+ghci> main
+Number: 21
+Удвоенное: 42
 
-```haskell
--- Writer — вычисления с логированием
-newtype Writer w a = Writer
-  { runWriter :: (a, w)
-  }
-
-instance Monoid w => Functor (Writer w) where
-  fmap f (Writer (a, w)) = Writer (f a, w)
-
-instance Monoid w => Applicative (Writer w) where
-  pure a = Writer (a, mempty)
-  Writer (f, wf) <*> Writer (a, wa) =
-    Writer (f a, wf <> wa)
-
-instance Monoid w => Monad (Writer w) where
-  return = pure
-  Writer (a, w) >>= f =
-    let (a', w') = runWriter (f a)
-    in Writer (a', w <> w')
-
--- Пример
-tell :: Monoid w => w -> Writer w ()
-tell w = Writer ((), w)
-
-addWithLog :: Int -> Writer [String] Int
-addWithLog x = do
-  tell ["Adding: " ++ show x]
-  return x
-
-result = do
-  a <- addWithLog 5
-  b <- addWithLog 3
-  return (a + b)
-
--- runWriter result = (8, ["Adding: 5", "Adding: 3"])
+ghci> main
+Number: -5
+Нужно положительное число
 ```
 
-## Custom Monad — State
+Здесь `readMaybe s >>= parsePositive` — цепочка на `Maybe`: если строка не число или число не положительное, получается `Nothing`. А `case` уже разворачивает результат на уровне `IO`.
+
+### 4.6. Законы монад
 
 ```haskell
--- State — вычисления с изменяемым состоянием
+return a >>= f   == f a
+m >>= return     == m
+(m >>= f) >>= g  == m >>= (\x -> f x >>= g)
+```
+
+1. **Левая единица:** завернуть значение и сразу связать — то же самое, что просто вызвать функцию.
+2. **Правая единица:** `return` в конце цепочки ничего не меняет.
+3. **Ассоциативность:** порядок группировки цепочки не важен.
+
+Проверим ассоциативность на `Maybe`:
+
+```text
+ghci> (Just 5 >>= \x -> Just (x + 1)) >>= \y -> Just (y * 2)
+Just 12
+
+ghci> Just 5 >>= (\x -> Just (x + 1) >>= \y -> Just (y * 2))
+Just 12
+```
+
+Для `IO` законы означают, что эффекты выполняются в одном и том же порядке, а `return` не добавляет никаких действий.
+
+---
+
+## 5. Монада состояний (State)
+
+!!! abstract "Документация: [`Control.Monad.State.State`](https://hackage.haskell.org/package/mtl/docs/Control-Monad-State.html#t:State)"
+    **Тип `State`** · модуль `Control.Monad.State` · пакет `mtl`
+
+    Протягивает состояние по цепочке вычислений без изменяемых переменных.
+
+### 5.1. Зачем нужно состояние
+
+Многие алгоритмы работают с состоянием: счётчиком, накопленной суммой, текущей позицией, очередью. В императивном языке для этого есть изменяемая переменная:
+
+```python
+count = 0
+count += 1
+```
+
+В Haskell изменяемых переменных нет. Состояние передают явно: функция получает текущее значение и возвращает новое вместе с результатом.
+
+```haskell
+increment :: Int -> ((), Int)
+increment n = ((), n + 1)
+```
+
+Здесь `()` — результат («ничего полезного»), а второе число — новое состояние. Чтобы увеличить счётчик дважды, состояние нужно протянуть вручную:
+
+```haskell
+pushTwice :: Int -> ((), Int)
+pushTwice n =
+  let (_, n1) = increment n
+      (_, n2) = increment n1
+  in ((), n2)
+```
+
+```text
+ghci> pushTwice 0
+((),2)
+```
+
+Работает, но стоит добавить ещё шаг — и придётся снова писать `let (_, n1) = ...`. Монада `State` убирает это ручное протягивание.
+
+### 5.2. Как устроен State
+
+`State s a` — вычисление, которое:
+
+- получает текущее состояние типа `s`;
+- возвращает результат типа `a`;
+- возвращает новое состояние типа `s`.
+
+В документации тип называется **`State`** и живёт в модуле `Control.Monad.State`
+([`Control.Monad.State.State`](https://hackage.haskell.org/package/mtl/docs/Control-Monad-State.html#t:State),
+пакет `mtl`) — ссылка также в начале раздела.
+
+Упрощённо её можно представить как обёртку над функцией:
+
+```haskell
+-- упрощённая модель
 newtype State s a = State
   { runState :: s -> (a, s)
   }
+```
 
+`runState` запускает вычисление с начальным состоянием и возвращает пару «результат, новое состояние».
+
+Экземпляры классов выглядят так:
+
+```haskell
 instance Functor (State s) where
   fmap f (State g) = State $ \s ->
     let (a, s') = g s
@@ -222,101 +943,497 @@ instance Functor (State s) where
 instance Applicative (State s) where
   pure a = State $ \s -> (a, s)
   State gf <*> State ga = State $ \s ->
-    let (f, s') = gf s
+    let (f, s')  = gf s
         (a, s'') = ga s'
     in (f a, s'')
 
 instance Monad (State s) where
-  return = pure
   State ma >>= f = State $ \s ->
     let (a, s') = ma s
     in runState (f a) s'
-
--- Пример: счётчик
-type Counter = State Int ()
-
-increment :: Counter
-increment = State $ \n -> ((), n + 1)
-
-countTo :: Int -> Counter
-countTo 0 = return ()
-countTo n = do
-  increment
-  countTo (n - 1)
-
--- runState (countTo 5) 0 = ((), 5)
 ```
 
-## Custom Monad — Reader
+Главное в `>>=`: результат `ma s` — это пара `(a, s')`; значение `a` передаётся в `f`, а новое состояние `s'` — в следующее вычисление.
+
+!!! note "В стандартной библиотеке"
+    В пакете `mtl` тип `State s` определён как синоним `StateT s Identity`,
+    но идея та же: обёртка над `s -> (a, s)`. Готовую монаду берут из модуля
+    `Control.Monad.State`; объявлять свой тип не нужно.
+
+### 5.3. Операции State
 
 ```haskell
--- Reader — доступ к глобальному контексту
-newtype Reader r a = Reader
-  { runReader :: r -> a
-  }
-
-instance Functor (Reader r) where
-  fmap f (Reader g) = Reader $ \r -> f (g r)
-
-instance Applicative (Reader r) where
-  pure a = Reader $ \_ -> a
-  Reader gf <*> Reader ga = Reader $ \r ->
-    gf r (ga r)
-
-instance Monad (Reader r) where
-  return = pure
-  Reader ma >>= f = Reader $ \r ->
-    runReader (f (ma r)) r
-
--- Пример: конфигурация
-data Config = Config
-  { configPort :: Int
-  , configHost :: String
-  }
-
-getPort :: Reader Config Int
-getPort = Reader (\c -> configPort c)
-
-getHost :: Reader Config String
-getHost = Reader (\c -> configHost c)
-
-serverInfo :: Reader Config String
-serverInfo = do
-  host <- getHost
-  port <- getPort
-  return $ host ++ ":" ++ show port
-
--- runReader serverInfo (Config 8080 "localhost")
--- = "localhost:8080"
+import Control.Monad.State
 ```
 
-## Monad Transformers
+| Операция | Тип (упрощённо) | Что делает |
+|---|---|---|
+| `runState` | `State s a -> s -> (a, s)` | запустить и получить результат и состояние |
+| `evalState` | `State s a -> s -> a` | запустить и получить только результат |
+| `execState` | `State s a -> s -> s` | запустить и получить только состояние |
+| `get` | `State s s` | прочитать текущее состояние |
+| `put` | `s -> State s ()` | заменить состояние |
+| `modify` | `(s -> s) -> State s ()` | изменить состояние функцией |
+| `gets` | `(s -> a) -> State s a` | прочитать значение, вычисленное из состояния |
+| `state` | `(s -> (a, s)) -> State s a` | построить действие из функции состояния |
+
+**`runState`, `evalState`, `execState`.** Одна и та же программа, три способа посмотреть на результат:
+
+```text
+ghci> runState (pure 42) 0
+(42,0)
+ghci> evalState (pure 42) 0
+42
+ghci> execState (pure 42) 0
+0
+```
+
+`pure 42` ничего не делает с состоянием: результат `42`, состояние осталось `0`.
+
+**`get`.** Возвращает текущее состояние и как результат, и как новое состояние:
+
+```text
+ghci> runState get "hello"
+("hello","hello")
+```
+
+**`put`.** Заменяет состояние, результата нет:
+
+```text
+ghci> runState (put 10) 0
+((),10)
+```
+
+**`modify`.** Применяет функцию к состоянию:
+
+```text
+ghci> runState (modify (+1)) 0
+((),1)
+ghci> runState (modify (*2)) 21
+((),42)
+```
+
+**`gets`.** Читает не всё состояние, а значение, вычисленное из него:
+
+```text
+ghci> runState (gets length) "hello"
+(5,"hello")
+```
+
+**`state`.** Строит действие из обычной функции состояния:
+
+```text
+ghci> runState (state $ \n -> ((), n + 1)) 0
+((),1)
+```
+
+Этот пример — ручная версия `modify (+1)`.
+
+**`mapM_` и `sequence_`.** Одно и то же действие можно выполнить для списка значений. Состояние при этом передаётся от шага к шагу:
+
+```text
+ghci> execState (mapM_ (\d -> modify (+d)) [1,2,3]) 0
+6
+```
+
+`mapM_` выполняет действие для каждого элемента и отбрасывает результаты; важен только накопленный эффект — новое состояние.
+
+### 5.4. Пример: счётчик
 
 ```haskell
--- Для комбинирования монад
--- ExceptT, StateT, ReaderT, WriterT
+import Control.Monad.State
 
--- Пример: State + IO
-import Control.Monad.Trans.State
+type Counter = State Int
 
-runGame :: StateT Int IO ()
-runGame = do
-  score <- get
-  liftIO $ putStrLn $ "Current score: " ++ show score
-  modify (+10)
+bump :: Counter ()
+bump = modify (+1)
 
--- liftIO поднимает IO в StateT
+tick :: String -> Counter String
+tick label = do
+  bump             -- состояние + 1
+  n <- get         -- читаем новое состояние
+  return (label ++ ": " ++ show n)
+
+program :: Counter [String]
+program = do
+  a <- tick "first"
+  b <- tick "second"
+  c <- tick "third"
+  return [a, b, c]
 ```
 
-## Что дальше?
+```text
+ghci> runState program 0
+(["first: 1","second: 2","third: 3"],3)
 
-Перейдите к разделу [Мини-проекты](../09_projects/) для практики.
+ghci> evalState program 0
+["first: 1","second: 2","third: 3"]
 
-!!! tip "Подробнее о Maybe, Functor, Applicative и Monad"
-    Если тема ещё не до конца понятна, разберите главу
-    [«Functor, Applicative и Monad: подробный разбор»](functor_applicative_maybe.md):
-    там элементарные примеры, пошаговые вычисления, законы и задачи с решениями.
+ghci> execState program 0
+3
+```
+
+Каждый вызов `tick` видит состояние, оставленное предыдущим вызовом. Никакой изменяемой переменной нет: `program` — обычная чистая функция, которая получает `0` и возвращает пару.
+
+Тот же `program` без `do`:
+
+```haskell
+program' :: Counter [String]
+program' =
+  tick "first" >>= \a ->
+  tick "second" >>= \b ->
+  tick "third" >>= \c ->
+  return [a, b, c]
+```
+
+Пошагово состояние передаётся так:
+
+```text
+runState (tick "first")  0 = ("first: 1",  1)
+runState (tick "second") 1 = ("second: 2", 2)
+runState (tick "third")  2 = ("third: 3",  3)
+```
+
+### 5.5. Законы State
+
+```haskell
+get >>= put          == return ()
+get >>= \s -> get    == get
+put s >> get         == put s >> return s
+```
+
+- прочитать состояние и сразу записать его обратно — то же, что ничего не делать;
+- прочитать состояние дважды подряд — то же, что прочитать один раз;
+- после `put s` команда `get` вернёт именно `s`.
+
+### 5.6. State и IO
+
+`State` — чистая монада: она не меняет глобальную переменную, а просто передаёт состояние по цепочке. Если состояние нужно вместе с вводом-выводом, используют `StateT s IO`:
+
+```haskell
+import Control.Monad.State
+import Control.Monad.IO.Class (liftIO)
+
+countLines :: StateT Int IO ()
+countLines = do
+  line <- liftIO getLine
+  if null line
+    then return ()
+    else do
+      modify (+1)
+      countLines
+
+main :: IO ()
+main = do
+  n <- execStateT countLines 0
+  putStrLn ("Lines: " ++ show n)
+```
+
+```text
+ghci> main
+hello
+world
+
+Lines: 2
+```
+
+`liftIO` поднимает обычное `IO`-действие в `StateT`. `execStateT` запускает вычисление с начальным счётчиком `0` и возвращает итоговое состояние уже внутри `IO`.
 
 ---
 
-[← Назад к оглавлению](../../index.md) | [→ Мини-проекты →](../09_projects/index.md)
+## 6. Итоговая таблица
+
+| Уровень | Полное имя в документации | Операции | Что умеет | Пример на IO |
+|---|---|---|---|---|
+| Функтор | [`Data.Functor.Functor`](https://hackage.haskell.org/package/base/docs/Data-Functor.html#t:Functor) | `fmap`, `<$>`, `<$` | преобразовать результат действия | `length <$> getLine` |
+| Аппликативный функтор | [`Control.Applicative.Applicative`](https://hackage.haskell.org/package/base/docs/Control-Applicative.html#t:Applicative) | `pure`, `<*>`, `liftA2`, `*>`, `<*` | соединить независимые действия | `(,) <$> getLine <*> getLine` |
+| Монада | [`Control.Monad.Monad`](https://hackage.haskell.org/package/base/docs/Control-Monad.html#t:Monad) | `return`, `>>=`, `>>`, `do` | построить цепочку, зависящую от результатов | `getLine >>= putStrLn` |
+| Монада состояний | [`Control.Monad.State.State`](https://hackage.haskell.org/package/mtl/docs/Control-Monad-State.html#t:State) | `get`, `put`, `modify`, `runState`, `execState` | протянуть состояние по цепочке | `runState (modify (+1)) 0` |
+
+Каждый следующий уровень сильнее предыдущего:
+
+```text
+Functor → Applicative → Monad
+```
+
+- `Functor` умеет применять функцию к одному значению в контексте;
+- `Applicative` умеет соединять несколько независимых значений в контексте;
+- `Monad` умеет выбирать следующий шаг по результату предыдущего.
+
+Монады, которые встретились в главе:
+
+| Монада | Что моделирует | Пример |
+|---|---|---|
+| `Maybe` | отсутствие значения | `Just 5 >>= \x -> Just (x + 1)` |
+| `IO` | ввод-вывод и другие эффекты | `getLine >>= putStrLn` |
+| `State s` | состояние, передаваемое по цепочке | `runState (modify (+1)) 0` |
+
+---
+
+## 7. Практика: пять заданий
+
+!!! tip "Задания независимы"
+    Каждое задание — отдельная программа в отдельном файле. Начинать можно
+    с любого: импорты в каждом задании перечислены полностью, ничего из
+    предыдущих заданий не требуется.
+
+### Задание 1. Maybe: безопасный возраст (10–15 минут)
+
+**Что нужно сделать.** Напишите функцию `parseAge :: String -> Maybe Int`:
+она получает строку и возвращает возраст или `Nothing`.
+
+1. Строку нужно разобрать в число, не выбрасывая исключение при неудаче.
+2. Результат должен быть `Just n` только для чисел от `0` до `120`
+   включительно.
+3. Всё остальное — нечисловой текст, пустая строка, отрицательное число или
+   число больше `120` — должно давать `Nothing`.
+4. Дополнительно напишите `main :: IO ()`: он читает одну строку, вызывает
+   `parseAge` и печатает `"Возраст: N"` либо `"Некорректный возраст"`.
+
+**Что использовать.**
+
+- `readMaybe` из модуля `Text.Read` — разбор строки в `Maybe`;
+- `guard` из модуля `Control.Monad` — проверка условия внутри `do`-блока;
+- `getLine`, `putStrLn` и `case` — для чтения строки и выбора сообщения.
+
+**Импорты для этого задания.** Задание самостоятельное: начните новый файл
+(`Main.hs`) и добавьте в него только эти строки.
+
+```haskell
+import Control.Monad (guard)
+import Text.Read (readMaybe)
+```
+
+**Как проверить.** Загрузите файл в GHCi (`:load`) и повторите сессию:
+
+```text
+ghci> parseAge "25"
+Just 25
+ghci> parseAge "0"
+Just 0
+ghci> parseAge "120"
+Just 120
+ghci> parseAge "121"
+Nothing
+ghci> parseAge "-3"
+Nothing
+ghci> parseAge "abc"
+Nothing
+
+ghci> main
+25
+Возраст: 25
+
+ghci> main
+abc
+Некорректный возраст
+```
+
+**Готово, если:** `parseAge` возвращает `Just` только для чисел от `0` до
+`120` включительно, а на `121`, `-3`, пустую строку и любой нечисловой текст
+даёт `Nothing`; `main` печатает ровно одну строку — либо с возрастом, либо
+`Некорректный возраст`.
+
+### Задание 2. Функтор: преобразование результата IO (10–15 минут)
+
+**Что нужно сделать.** Не меняя тип `IO`, реализуйте три действия:
+
+- `lineLength :: IO Int` — длина введённой строки;
+- `shout :: IO String` — строка в верхнем регистре плюс `"!"` в конце;
+- `ignored :: IO Int` — прочитать строку и вернуть `0`.
+
+1. Каждое действие читает ровно одну строку.
+2. Преобразование результата должно идти через функтор, без ручного
+   извлечения строки: `do` и `>>=` в этих определениях не нужны.
+3. В `main` выполните все три действия и распечатайте результаты.
+
+**Что использовать.**
+
+- `getLine` — источник строки;
+- `fmap`, `<$>` и `<$` — преобразование и замена результата;
+- `length`, `map toUpper` (модуль `Data.Char`) и `(++)` — сами преобразования;
+- `print` и `putStrLn` — вывод в `main`.
+
+**Импорты для этого задания.** Задание самостоятельное: начните новый файл
+(`Main.hs`) и добавьте в него только эту строку.
+
+```haskell
+import Data.Char (toUpper)
+```
+
+**Как проверить.** Запустите каждое действие отдельно и введите одну и ту же
+строку `hello`:
+
+```text
+ghci> lineLength
+hello
+5
+
+ghci> shout
+hello
+"HELLO!"
+
+ghci> ignored
+hello
+0
+```
+
+Удобно проверить композицию и на другой строке — например, `Monads!`:
+`lineLength` даст `7`, а `shout` — `"MONADS!!"`.
+
+**Готово, если:** все три действия читают ровно одну строку, `lineLength`
+возвращает её длину, `shout` — версию в верхнем регистре с `!` на конце,
+`ignored` — `0`; при этом в коде нет ручного связывания строки через `>>=`
+или `do`.
+
+### Задание 3. Applicative: сумма двух чисел (10–15 минут)
+
+**Что нужно сделать.** Напишите действие `sumTwo :: IO Int`.
+
+1. Оно печатает приглашение `"First: "`, читает первое число, затем печатает
+   `"Second: "` и читает второе.
+2. Оба числа читаются как `Int`, результат — их сумма.
+3. Второе число не зависит от первого, поэтому `do` и `>>=` здесь не нужны:
+   действие должно быть собрано на уровне Applicative.
+4. В `main` запустите `sumTwo` и напечатайте результат.
+
+**Что использовать.**
+
+- `putStr` — печать приглашения;
+- `readLn` — чтение числа;
+- `*>` — присоединить приглашение к чтению, вернув результат чтения;
+- `<$>` и `<*>` — соединить два независимых действия функцией `(+)`;
+- `>>=` и `print` — только для запуска в `main`.
+
+**Импорты для этого задания.** Дополнительных импортов не нужно: `putStr`,
+`readLn`, `<$>`, `<*>`, `*>` и `print` уже есть в `Prelude`. Начните новый
+файл (`Main.hs`) с пустого списка импортов.
+
+**Как проверить.** Введите два числа — приглашения должны появиться до ввода:
+
+```text
+ghci> sumTwo >>= print
+First: 20
+Second: 22
+42
+```
+
+Проверьте и другие значения, например `3` и `-1` → `2`, а также
+`sumTwo` без `>>= print` — тогда результата не видно, потому что `IO Int`
+выполняется только при запуске.
+
+**Готово, если:** программа печатает ровно два приглашения в нужном порядке,
+читает два числа и выводит их сумму; в коде нет `do`, `>>=` и ручного
+извлечения первого числа перед вторым `readLn`.
+
+### Задание 4. Монада: доступ по возрасту (10–15 минут)
+
+**Что нужно сделать.** Напишите `checkAccess :: IO ()`.
+
+1. Напечатайте приглашение `"Age: "` и прочитайте возраст как `Int`.
+2. Если возраст не меньше `18`, запросите имя: напечатайте `"Name: "`,
+   прочитайте строку и выведите `"Welcome, NAME!"`.
+3. Иначе напечатайте `"Access denied"`.
+4. Имя должно запрашиваться **только** в ветке, где возраст подходит.
+
+**Что использовать.**
+
+- `putStr` и `putStrLn` — приглашения и сообщения;
+- `readLn` с явной аннотацией типа `IO Int` — чтение возраста;
+- `getLine` — чтение имени;
+- `do`, `<-` и `if`/`then`/`else` — зависимая цепочка действий: второе
+  действие выполняется не всегда, поэтому Applicative здесь не подходит.
+
+**Импорты для этого задания.** Дополнительных импортов не нужно: `do`, `readLn`,
+`getLine`, `putStr` и `if` есть в `Prelude`. Начните новый файл (`Main.hs`)
+с пустого списка импортов.
+
+**Как проверить.** Запустите `checkAccess` дважды — с подходящим и с
+неподходящим возрастом. Во втором случае приглашения `Name:` быть не должно:
+
+```text
+ghci> checkAccess
+Age: 20
+Name: Anna
+Welcome, Anna!
+
+ghci> checkAccess
+Age: 15
+Access denied
+```
+
+Проверьте границу: `18` — доступ разрешён, `17` — отказ (в условии
+`age >= 18`).
+
+**Готово, если:** при возрасте `18+` программа читает две строки (возраст и
+имя) и печатает приветствие, при возрасте меньше `18` — читает только одну
+строку и печатает `Access denied`; `Name:` появляется только в успешном
+сценарии.
+
+### Задание 5. State: робот на сетке (10–15 минут)
+
+**Что нужно сделать.** Робот находится в точке `(0, 0)` и понимает команды:
+
+- `'R'` — шаг вправо, `x + 1`;
+- `'L'` — шаг влево, `x - 1`;
+- `'U'` — шаг вверх, `y + 1`;
+- `'D'` — шаг вниз, `y - 1`;
+- остальные символы игнорируются.
+
+1. Опишите позицию как `type Position = (Int, Int)`.
+2. Напишите `move :: Char -> State Position ()` — действие, которое меняет
+   состояние-позицию по одной команде. Для неизвестных символов позиция
+   должна остаться прежней.
+3. Напишите `walk :: String -> Position`: он прогоняет все команды строки
+   через `move` и возвращает итоговую позицию, стартуя из `(0, 0)`.
+
+**Что использовать.**
+
+- `State` и `modify` из модуля `Control.Monad.State` — обновление состояния;
+- `return ()` — действие, которое ничего не меняет;
+- сопоставление с образцом в аргументе — чтобы выбрать изменение по символу
+  команды, включая ветку для всех остальных символов;
+- `mapM_` — выполнить действие для каждого символа строки;
+- `execState` — запустить вычисление и получить только итоговое состояние.
+
+**Импорты для этого задания.** Задание самостоятельное: начните новый файл
+(`Main.hs`) и добавьте в него только эту строку — всё остальное
+(`mapM_`, `return ()`) есть в `Prelude`.
+
+```haskell
+import Control.Monad.State
+```
+
+**Как проверить.** Например, после `"RRU"` робот должен оказаться в `(2, 1)`:
+
+```text
+ghci> walk "RRU"
+(2,1)
+ghci> walk "LLD"
+(-2,-1)
+ghci> walk "RULR"
+(1,1)
+ghci> walk ""
+(0,0)
+ghci> walk "R?R"
+(2,0)
+```
+
+Последние две строки проверяют граничные случаи: пустая строка не должна
+ничего менять, а неизвестный символ — пропускаться.
+
+**Готово, если:** `walk` возвращает итоговую позицию, `R`/`L` меняют только
+`x`, `U`/`D` — только `y`, незнакомые символы игнорируются, а состояние не
+передаётся вручную через аргументы и кортежи.
+
+---
+
+## Что дальше
+
+- Примеры решений пяти заданий — в файле [«Решения практики»](solutions.md).
+- Презентация по главе — [monads_presentation.pdf](monads_presentation.pdf).
+- Другие монады (`Writer`, `Reader`) и остальные монадные трансформеры (`ReaderT`, `ExceptT`) рассматриваются после того, как станут понятны эти уровни.
+
+---
+
+[← Назад к оглавлению](../../index.md) | [→ Решения практики →](solutions.md)

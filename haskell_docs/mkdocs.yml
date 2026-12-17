@@ -75,8 +75,8 @@ nav:
     - topics/09_projects/exercises.md
   - Монады:
     - topics/10_monads/index.md
-    - topics/10_monads/functor_applicative_maybe.md
-    - topics/10_monads/exercises.md
+    - topics/10_monads/solutions.md
+    - topics/10_monads/monads_presentation.pdf
 
 markdown_extensions:
   - admonition

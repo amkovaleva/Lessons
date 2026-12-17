@@ -17,7 +17,7 @@
 | 7 | [Обработка ошибок](topics/07_errors/) | Maybe, Either, MonadError |
 | 8 | [Стандартная библиотека](topics/08_standard_lib/) | Модули Data.List, Data.Char и другие |
 | 9 | [Мини-проекты](topics/09_projects/) | Практические задачи |
-| 10 | [Монады](topics/10_monads/) | Монады, Functor, Applicative, IO. [Подробный разбор Maybe, Functor, Applicative и Monad](topics/10_monads/functor_applicative_maybe.md) |
+| 10 | [Монады](topics/10_monads/) | Монады, Functor, Applicative, IO, State |
 
 ## Как пользоваться
 

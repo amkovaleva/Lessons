@@ -142,8 +142,8 @@ nav:
           - Упражнения: haskell/topics/09_projects/exercises.md
       - 10. Монады:
           - Теория: haskell/topics/10_monads/index.md
-          - Functor, Applicative, Monad на примере Maybe: haskell/topics/10_monads/functor_applicative_maybe.md
-          - Упражнения: haskell/topics/10_monads/exercises.md
+          - Решения практики: haskell/topics/10_monads/solutions.md
+          - Презентация (PDF): haskell/topics/10_monads/monads_presentation.pdf
       - Самостоятельные работы: haskell/assignments/index.md
       - Варианты (PDF/HTML): haskell/assignments/variants.md
 
