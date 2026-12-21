@@ -7,6 +7,7 @@ site_author: Lessons Project
 exclude_docs: |
   python/topics/10_excel/pandas/homework.md
   python/topics/10_excel/pandas/data/
+  python/topics/10_excel/pandas/variants/solutions/
 
 theme:
   name: material
@@ -110,6 +111,13 @@ nav:
               - Обзор: python/topics/10_excel/pandas/pandas.md
               - 15 примеров: python/topics/10_excel/pandas/examples/index.md
               - Упражнения по pandas: python/topics/10_excel/pandas/exercises.md
+              - "Практика: 5 вариантов":
+                  - Обзор и критерии: python/topics/10_excel/pandas/variants/index.md
+                  - Вариант 1. Интернет-магазин: python/topics/10_excel/pandas/variants/variant_1.md
+                  - Вариант 2. Фитнес-клуб: python/topics/10_excel/pandas/variants/variant_2.md
+                  - Вариант 3. Агрофирма: python/topics/10_excel/pandas/variants/variant_3.md
+                  - Вариант 4. Турагентство: python/topics/10_excel/pandas/variants/variant_4.md
+                  - Вариант 5. Кондитерская фабрика: python/topics/10_excel/pandas/variants/variant_5.md
           - Упражнения (openpyxl): python/topics/10_excel/exercises.md
   - Haskell:
       - Обзор курса: haskell/index.md
@@ -146,6 +154,7 @@ nav:
           - Презентация (PDF): haskell/topics/10_monads/monads_presentation.pdf
       - Самостоятельные работы: haskell/assignments/index.md
       - Варианты (PDF/HTML): haskell/assignments/variants.md
+      - Банк тестовых заданий: haskell/topics/test.md
 
 markdown_extensions:
   - abbr

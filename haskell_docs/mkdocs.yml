@@ -77,6 +77,7 @@ nav:
     - topics/10_monads/index.md
     - topics/10_monads/solutions.md
     - topics/10_monads/monads_presentation.pdf
+  - Банк тестовых заданий: topics/test.md
 
 markdown_extensions:
   - admonition
